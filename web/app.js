@@ -60,3 +60,8 @@ function showCareer() {
 }
 element('profile-form').addEventListener('submit',event=>{event.preventDefault();showCareer();});
 showCareer();
+
+const roadmap = element('learning-roadmap');
+if (roadmap && location.hash === '#learning-roadmap') {
+  roadmap.open = true;
+}

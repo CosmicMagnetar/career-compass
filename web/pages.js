@@ -81,57 +81,70 @@ if(stage&&avatar){
     stage.addEventListener('pointerleave',()=>{stage.style.setProperty('--px','0px');stage.style.setProperty('--py','0px');});
   }
 }
-const music=ui('pathway-music'), musicButton=ui('music-toggle');
-let optedIn=false, audio, buffer, source, startTime=0, offset=0, pending=false;
-try{
-  optedIn=sessionStorage.getItem('compass-music')==='on';
-  offset=Number(sessionStorage.getItem('compass-music-time'))||0;
-}catch{}
-function playing(){return Boolean(source)||!music.paused;}
-function musicLabel(){
-  musicButton.textContent=playing()?'Music on':'Music off';
-  musicButton.setAttribute('aria-pressed',String(playing()));
+const music = ui('pathway-music');
+const musicButton = ui('music-toggle');
+let musicEnabled = false;
+let musicOffset = 0;
+let musicAttempt = 0;
+
+try {
+  musicEnabled = sessionStorage.getItem('compass-music') === 'on';
+  musicOffset = Math.max(0, Number(sessionStorage.getItem('compass-music-time')) || 0);
+} catch {}
+
+music.volume = .42;
+
+function setMusicLabel(label, enabled) {
+  musicButton.textContent = label;
+  musicButton.setAttribute('aria-pressed', String(enabled));
 }
-music.volume=.42;
-async function startMusic(){
-  if(pending||playing())return;
-  pending=true;musicButton.disabled=true;
-  try{
-    if(window.AudioContext){
-      audio??=new AudioContext();
-      await audio.resume();
-      if(audio.state!=='running')return;
-      if(!buffer){
-        const file=await fetch(music.src);
-        if(!file.ok)throw Error('Audio unavailable');
-        buffer=await audio.decodeAudioData(await file.arrayBuffer());
-      }
-      const gain=audio.createGain();gain.gain.value=.42;gain.connect(audio.destination);
-      source=audio.createBufferSource();source.buffer=buffer;source.loop=true;source.connect(gain);
-      offset%=buffer.duration;source.start(0,offset);startTime=audio.currentTime;
-    }else{
-      music.currentTime=offset;
-      await music.play();
-    }
-    try{sessionStorage.setItem('compass-music','on');}catch{}
-  }catch{musicButton.textContent='Music unavailable';return;}
-  finally{pending=false;musicButton.disabled=false;}
-  musicLabel();
+
+function rememberMusicPosition() {
+  try {
+    sessionStorage.setItem('compass-music-time', String(music.currentTime));
+  } catch {}
 }
-function pauseMusic(){
-  if(source){offset=(offset+audio.currentTime-startTime)%buffer.duration;source.stop();source.disconnect();source=null;}
-  else if(!music.paused){offset=music.currentTime;music.pause();}
-  try{sessionStorage.setItem('compass-music-time',String(offset));}catch{}
+
+async function startMusic() {
+  const attempt = ++musicAttempt;
+  setMusicLabel('Music on', true);
+  try {
+    await music.play();
+  } catch (error) {
+    if (attempt !== musicAttempt) return;
+    setMusicLabel(error.name === 'NotAllowedError' ? 'Resume music' : 'Music unavailable', false);
+  }
 }
-musicButton.addEventListener('click',()=>{
-  if(!playing()){startMusic();return;}
-  pauseMusic();
-  try{sessionStorage.removeItem('compass-music');}catch{}
-  musicLabel();
+
+musicButton.addEventListener('click', () => {
+  if (musicButton.getAttribute('aria-pressed') === 'true') {
+    ++musicAttempt;
+    music.pause();
+    rememberMusicPosition();
+    musicEnabled = false;
+    setMusicLabel('Music off', false);
+  } else {
+    musicEnabled = true;
+    startMusic();
+  }
+  try {
+    sessionStorage.setItem('compass-music', musicEnabled ? 'on' : 'off');
+  } catch {}
 });
-if(optedIn){
-  // Browsers may require another gesture on a full page navigation.
-  const resume=()=>startMusic();
-  document.addEventListener('pointerdown',event=>{if(event.isTrusted&&event.target!==musicButton)resume();},{once:true});
-}
-addEventListener('pagehide',pauseMusic);
+
+if (musicOffset) music.currentTime = musicOffset;
+if (musicEnabled) startMusic();
+addEventListener('pagehide', rememberMusicPosition);
+addEventListener('pageshow', event => {
+  if (!event.persisted) return;
+  try {
+    musicEnabled = sessionStorage.getItem('compass-music') === 'on';
+    music.currentTime = Number(sessionStorage.getItem('compass-music-time')) || 0;
+  } catch {}
+  if (musicEnabled) startMusic();
+  else {
+    ++musicAttempt;
+    music.pause();
+    setMusicLabel('Music off', false);
+  }
+});

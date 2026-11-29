@@ -2,7 +2,7 @@
 
 Career Compass helps students explore technical roles. It ranks five roles against a self-reported profile, explains matched and missing skills, and schedules practice projects against the student's available hours.
 
-[**Live site**](https://career-compass-ten-sooty.vercel.app/) · [**Roadmap generator**](https://career-compass-ten-sooty.vercel.app/api/roadmap)
+[**Live site**](https://career-compass-ten-sooty.vercel.app/) · [**Roadmap generator**](https://career-compass-ten-sooty.vercel.app/compass.html#learning-roadmap)
 
 ## Run locally
 
